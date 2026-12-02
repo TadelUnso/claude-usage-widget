@@ -24,4 +24,13 @@ public struct BlockingNotice: Equatable, Sendable {
             return nil
         }
     }
+
+    /// The widget's view of the same rule. No snapshot at all means the app has
+    /// not run since the widget was added, so nothing has been fetched.
+    public static func make(for snapshot: WidgetSnapshot?) -> BlockingNotice? {
+        guard let snapshot else {
+            return BlockingNotice(title: "No data yet", detail: "Open Claude Usage Widget")
+        }
+        return make(for: snapshot.state)
+    }
 }

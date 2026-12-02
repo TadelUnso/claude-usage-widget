@@ -19,6 +19,21 @@ struct BlockingNoticeTests {
         #expect(notice == BlockingNotice(title: "Not signed in", detail: "Use the menu to sign in to Claude.ai"))
     }
 
+    @Test("a widget the app has never written to asks for the app to be opened")
+    func coversMissingSnapshot() {
+        let notice = BlockingNotice.make(for: nil as WidgetSnapshot?)
+        #expect(notice == BlockingNotice(title: "No data yet", detail: "Open Claude Usage Widget"))
+    }
+
+    @Test("a written snapshot is judged by its usage state")
+    func followsSnapshotState() {
+        let expired = WidgetSnapshot(state: .failed(.unauthorized), lastSnapshot: nil, retryPausedUntil: nil, serviceStatus: .unknown, modelBucket: nil)
+        #expect(BlockingNotice.make(for: expired) == BlockingNotice.make(for: .failed(.unauthorized)))
+
+        let fine = WidgetSnapshot(state: .ok(Self.snapshot, fetchedAt: Self.now), lastSnapshot: nil, retryPausedUntil: nil, serviceStatus: .unknown, modelBucket: nil)
+        #expect(BlockingNotice.make(for: fine) == nil)
+    }
+
     @Test("states whose dials still mean something stay uncovered")
     func leavesUsableStatesAlone() {
         #expect(BlockingNotice.make(for: .loading) == nil)

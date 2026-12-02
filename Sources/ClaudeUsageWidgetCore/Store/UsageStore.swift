@@ -9,7 +9,8 @@ import Observation
 @MainActor
 @Observable
 public final class UsageStore {
-    public enum State: Equatable {
+    /// Codable because the app hands it to the WidgetKit extension.
+    public enum State: Codable, Equatable, Sendable {
         case loading
         case ok(UsageSnapshot, fetchedAt: Date)
         case failed(UsageError)

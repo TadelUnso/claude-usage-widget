@@ -2,7 +2,7 @@ import Foundation
 
 /// How Claude's own status page describes the service, reduced to the handful
 /// of states worth showing on a dial.
-public enum ServiceStatus: Equatable, Sendable {
+public enum ServiceStatus: Codable, Equatable, Sendable {
     case operational
     case degraded
     case partialOutage

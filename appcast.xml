@@ -6,16 +6,16 @@
         <description>Claude Code usage limits as a desktop widget for macOS</description>
         <language>en</language>
         <item>
-            <title>Claude Usage Widget 0.1.7</title>
-            <pubDate>Tue, 01 Sep 2026 19:37:47 +0000</pubDate>
-            <sparkle:version>8</sparkle:version>
-            <sparkle:shortVersionString>0.1.7</sparkle:shortVersionString>
+            <title>Claude Usage Widget 0.2.0</title>
+            <pubDate>Wed, 02 Dec 2026 13:33:28 +0000</pubDate>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure
-                url="https://github.com/TadelUnso/claude-usage-widget/releases/download/v0.1.7/ClaudeUsageWidget.dmg"
-                length="1708078"
+                url="https://github.com/TadelUnso/claude-usage-widget/releases/download/v0.2.0/ClaudeUsageWidget.dmg"
+                length="1938609"
                 type="application/octet-stream"
-                sparkle:edSignature="8EsgGyJcNdZAWVt14bY3v8vTPAEieDNZXaO2rDx9Ips4i8HGdPbV9SvHg2BhKvz5zYWSuq69km6zj82Q7WskBQ=="
+                sparkle:edSignature="wFdrC0fmK7KwFUQ+71osSC9oc9UtWQrgjFfDXmcSTiLCDkLeiarEwoEfvsOypQpjoHPcHKmJNTOIL+UwIdXMDg=="
             />
         </item>
     </channel>

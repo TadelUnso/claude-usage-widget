@@ -1,7 +1,7 @@
 import Foundation
 
 /// One usage bucket as returned by /api/oauth/usage.
-public struct UsageBucket: Equatable, Sendable {
+public struct UsageBucket: Codable, Equatable, Sendable {
     /// Percentage of the limit consumed, on the server's 0...100 scale.
     public let utilization: Double
     /// When this window rolls over. Absent for buckets the account does not use.
@@ -18,7 +18,7 @@ public struct UsageBucket: Equatable, Sendable {
 /// Deliberately a dictionary rather than a struct with fixed properties: the
 /// set of bucket keys changes as models come and go, and neither a new key nor
 /// a vanished one should require a code change.
-public struct UsageSnapshot: Equatable, Sendable {
+public struct UsageSnapshot: Codable, Equatable, Sendable {
     public let buckets: [String: UsageBucket]
     /// When the source actually observed these figures. Network responses are
     /// current and leave this nil; Claude Code's statusline bridge supplies the
@@ -33,7 +33,7 @@ public struct UsageSnapshot: Equatable, Sendable {
     public subscript(key: String) -> UsageBucket? { buckets[key] }
 }
 
-public enum UsageError: Error, Equatable, Sendable {
+public enum UsageError: Error, Codable, Equatable, Sendable {
     /// No Claude Code credentials were found in the Keychain.
     case noCredentials
     /// The endpoint rejected the token — Claude Code needs a fresh login.

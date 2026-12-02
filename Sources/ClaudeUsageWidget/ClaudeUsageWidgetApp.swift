@@ -8,8 +8,6 @@ import SwiftUI
 struct ClaudeUsageWidgetApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    @AppStorage(WidgetSettings.positionLockedKey) private var positionLocked = false
-    @AppStorage(WidgetSettings.widgetVisibleKey) private var widgetVisible = true
     @AppStorage(WidgetSettings.modelBucketKey) private var modelBucket = ""
 
     /// A monochrome ring glyph. Template images get tinted by macOS to match
@@ -37,6 +35,9 @@ struct ClaudeUsageWidgetApp: App {
             Button("Report an Issue") {
                 NSWorkspace.shared.open(UpdateChecker.issuesPageURL)
             }
+            Button("Support on Ko-fi ☕") {
+                NSWorkspace.shared.open(URL(string: "https://ko-fi.com/tadel_unso")!)
+            }
             Button("Check for Updates…") {
                 appDelegate.updaterController.updater.checkForUpdates()
             }
@@ -46,8 +47,7 @@ struct ClaudeUsageWidgetApp: App {
             Button("Sign in to Claude.ai…") { appDelegate.signInToClaudeAi() }
             Divider()
             ModelBucketPicker(store: appDelegate.store, selection: $modelBucket)
-            Toggle("Lock position", isOn: $positionLocked)
-            Toggle("Show on desktop", isOn: $widgetVisible)
+            Button("How to Add the Widget…") { appDelegate.showAddWidgetHelp() }
             LaunchAtLoginToggle()
             Divider()
             Button("Quit Claude Usage Widget") { NSApplication.shared.terminate(nil) }
@@ -187,31 +187,6 @@ private struct LaunchAtLoginToggle: View {
     }
 }
 
-private var isDraggingAllowed: Bool {
-    !UserDefaults.standard.bool(forKey: WidgetSettings.positionLockedKey)
-}
-
-/// mouseDownCanMoveWindow == false disables AppKit's built-in auto-drag, which
-/// would ignore the lock; dragging goes only through DesktopWindow.mouseDown.
-final class WidgetHostingView<Content: View>: NSHostingView<Content> {
-    override var mouseDownCanMoveWindow: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
-/// Borderless desktop-level window: never steals focus, draggable unless locked.
-final class DesktopWindow: NSWindow {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    override func mouseDown(with event: NSEvent) {
-        if event.type == .leftMouseDown, isDraggingAllowed {
-            performDrag(with: event)
-        } else {
-            super.mouseDown(with: event)
-        }
-    }
-}
-
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let webSession = ClaudeWebSession()
@@ -223,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tokenProvider: { "claude.ai-web-session" }
     )
     let statusStore = StatusStore()
-    private var window: DesktopWindow?
+    private lazy var widgetSync = WidgetSync(store: store, statusStore: statusStore)
     private var loginWindowController: ClaudeLoginWindowController?
 
     /// Sparkle updater. `startingUpdater: true` kicks off the background check
@@ -240,36 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         store.start()
         statusStore.start()
-
-        let window = DesktopWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 150),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        // One level above the Finder desktop icon window: below it, Finder's
-        // transparent full-screen window swallows every click and the widget
-        // cannot be dragged.
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        window.backgroundColor = .clear
-        window.isOpaque = false
-        window.hasShadow = false
-
-        let hostingView = WidgetHostingView(rootView: WidgetRootView(store: store, statusStore: statusStore))
-        window.contentView = hostingView
-
-        // Centre first, then attach the autosave name so a stored frame wins.
-        window.center()
-        window.setFrameAutosaveName("ClaudeUsageWidgetWindow")
-
-        self.window = window
-        // The stored side is authoritative, not SwiftUI's fitting size — a
-        // fresh launch with nothing stored lands at the 170 pt default.
-        syncWindowSize()
-        if WidgetSettings.isVisible(in: .standard) {
-            window.orderFrontRegardless()
-        }
+        widgetSync.start()
 
         // A fresh install has no WebKit cookie jar yet. Put the one required
         // action in front of the user immediately instead of making them hunt
@@ -279,48 +225,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             signInToClaudeAi()
         }
 
-        NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.reconcileVisibility()
-                self?.syncWindowSize()
-            }
+        // Up to 0.1.7 the app drew its own panel on the desktop. A desktop
+        // widget cannot place itself, so after the update the panel simply
+        // vanishes — say once where it went and how to get it back.
+        if !UserDefaults.standard.bool(forKey: Self.addWidgetHelpShownKey) {
+            UserDefaults.standard.set(true, forKey: Self.addWidgetHelpShownKey)
+            showAddWidgetHelp()
         }
     }
 
-    /// Keeps the window frame matching the stored side length. The widget is a
-    /// square, so one number drives both axes.
-    ///
-    /// AppKit anchors a resize to the window's bottom-left, which would make the
-    /// widget appear to crawl up the screen as it grows. Re-pinning the top-left
-    /// keeps it where the user put it, whichever edge they dragged.
-    private func syncWindowSize() {
-        guard let window else { return }
-        let side = WidgetSettings.size(in: .standard)
-        let frame = window.frame
-        guard abs(frame.width - side) > 0.5 || abs(frame.height - side) > 0.5 else { return }
+    private static let addWidgetHelpShownKey = "addWidgetHelpShown"
 
-        let top = frame.maxY
-        window.setContentSize(NSSize(width: side, height: side))
-        var moved = window.frame
-        moved.origin.y = top - moved.height
-        window.setFrameOrigin(moved.origin)
-    }
+    func showAddWidgetHelp() {
+        let alert = NSAlert()
+        alert.messageText = "Add Claude Usage to your desktop"
+        alert.informativeText = """
+        The dials now live in a native macOS widget.
 
-    /// Shows or hides the window to match the stored flag. Idempotent, so
-    /// unrelated defaults changes do not re-order the window. Polling keeps
-    /// running while hidden.
-    private func reconcileVisibility() {
-        guard let window else { return }
-        let shouldBeVisible = WidgetSettings.isVisible(in: .standard)
-        if shouldBeVisible, !window.isVisible {
-            window.orderFrontRegardless()
-        } else if !shouldBeVisible, window.isVisible {
-            window.orderOut(nil)
-        }
+        Right-click an empty spot on the desktop, choose “Edit Widgets…”, \
+        search for “Claude Usage” and drag it onto the desktop.
+
+        Keep this app running: it fetches the figures the widget shows.
+        """
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
